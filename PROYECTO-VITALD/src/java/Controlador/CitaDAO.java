@@ -1,10 +1,8 @@
-/* Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package Controlador;
 
 import Conexion.Conexion;
 import Modelo.Cita;
+import Modelo.Usuario;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -12,41 +10,41 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class CitaDAO {
 
-    Conexion conexion = new Conexion();
+    private static final Logger LOGGER = Logger.getLogger(CitaDAO.class.getName());
+    private final Conexion conexion = new Conexion();
 
     public boolean insertarCita(Cita cita, String documentoPaciente) {
         return insertarCitaRetornandoId(cita, documentoPaciente) > 0;
     }
 
     public int insertarCitaRetornandoId(Cita cita, String documentoPaciente) {
-        boolean insertado = false;
         int idPacienteEncontrado = 0;
         int idCitaGenerada = 0;
 
         String sqlBuscarPaciente = "SELECT id_Usuario FROM usuario WHERE TRIM(documento) = ?";
-        
-        String sqlInsertarCita = "INSERT INTO cita (fecha_hora, descripcion_cita, Paciente_id_Paciente, Usuario_Id_Usuario, Estado_cita_idEstado_cita, Tipo_tratamiento_id_Tipotratam) "
-                               + "VALUES (?, ?, ?, ?, ?, ?)";
+        String sqlInsertarCita = "INSERT INTO cita (fecha_hora, descripcion_cita, Paciente_id_Paciente, "
+                + "Usuario_Id_Usuario, Estado_cita_idEstado_cita, Tipo_tratamiento_id_Tipotratam) "
+                + "VALUES (?, ?, ?, ?, ?, ?)";
 
         try (Connection con = conexion.getConn()) {
-            
             try (PreparedStatement psBuscar = con.prepareStatement(sqlBuscarPaciente)) {
                 psBuscar.setString(1, documentoPaciente == null ? "" : documentoPaciente.trim());
-                ResultSet rs = psBuscar.executeQuery();
-
-                if (rs.next()) {
-                    idPacienteEncontrado = rs.getInt("id_Usuario");
-                } else {
-                    System.out.println("No se encontró al paciente con documento: " + documentoPaciente);
-                    return 0; 
+                try (ResultSet rs = psBuscar.executeQuery()) {
+                    if (rs.next()) {
+                        idPacienteEncontrado = rs.getInt("id_Usuario");
+                    } else {
+                        LOGGER.log(Level.WARNING, "No se encontró al paciente con documento: {0}", documentoPaciente);
+                        return 0;
+                    }
                 }
             }
 
             try (PreparedStatement psInsertar = con.prepareStatement(sqlInsertarCita, Statement.RETURN_GENERATED_KEYS)) {
-                
                 psInsertar.setString(1, cita.getfecha_hora());
                 psInsertar.setString(2, cita.getdescripcion_cita());
                 psInsertar.setInt(3, idPacienteEncontrado);
@@ -55,21 +53,18 @@ public class CitaDAO {
                 psInsertar.setInt(6, cita.getTipo_Tratamiento_id_Tipotratam());
 
                 if (psInsertar.executeUpdate() > 0) {
-                    insertado = true;
-                    try (ResultSet rs = psInsertar.getGeneratedKeys()) {
-                        if (rs.next()) {
-                            idCitaGenerada = rs.getInt(1);
+                    try (ResultSet rsKeys = psInsertar.getGeneratedKeys()) {
+                        if (rsKeys.next()) {
+                            idCitaGenerada = rsKeys.getInt(1);
                         }
                     }
-                    System.out.println("Cita guardada correctamente con el Usuario_id_Usuario: " + idPacienteEncontrado);
                 }
             }
-
         } catch (SQLException e) {
-            System.err.println("Error al insertar la cita en CitaDAO: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Error al insertar la cita en CitaDAO", e);
         }
 
-        return insertado ? idCitaGenerada : 0;
+        return idCitaGenerada;
     }
 
     public boolean existePacientePorDocumento(String documentoPaciente) {
@@ -83,57 +78,53 @@ public class CitaDAO {
                 return rs.next();
             }
         } catch (SQLException e) {
-            System.err.println("Error al validar paciente por documento: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Error al validar paciente por documento", e);
         }
         return false;
     }
 
-public List<Cita> listarCitas() {
-    List<Cita> citas = new ArrayList<>();
-    // NUEVO: agregamos p.telefono a la consulta SQL
-    String sql = "SELECT c.id_Cita, c.fecha_hora, c.descripcion_cita, c.Usuario_Id_Usuario, "
-            + "c.Estado_cita_idEstado_cita, c.Tipo_tratamiento_id_Tipotratam, "
-            + "CONCAT(COALESCE(p.nombreus, ''), ' ', COALESCE(p.apellido, '')) AS nombre_paciente, "
-            + "CONCAT(COALESCE(o.nombreus, ''), ' ', COALESCE(o.apellido, '')) AS nombre_odontologo, "
-            + "ec.descripcion_estadoci, tt.descripcion_tipotratam, tt.costo, "
-            + "p.telefono AS telefono_paciente "
-            + "FROM cita c "
-            + "LEFT JOIN usuario p ON c.Paciente_id_Paciente = p.id_Usuario "
-            + "LEFT JOIN usuario o ON c.Usuario_Id_Usuario = o.id_Usuario "
-            + "LEFT JOIN estado_cita ec ON c.Estado_cita_idEstado_cita = ec.idEstado_cita "
-            + "LEFT JOIN tipo_tratamiento tt ON c.Tipo_tratamiento_id_Tipotratam = tt.id_Tipotratam "
-            + "ORDER BY c.fecha_hora DESC";
+    public List<Cita> listarCitas() {
+        List<Cita> citas = new ArrayList<>();
+        String sql = "SELECT c.id_Cita, c.fecha_hora, c.descripcion_cita, c.Usuario_Id_Usuario, "
+                + "c.Estado_cita_idEstado_cita, c.Tipo_tratamiento_id_Tipotratam, "
+                + "CONCAT(COALESCE(p.nombreus, ''), ' ', COALESCE(p.apellido, '')) AS nombre_paciente, "
+                + "CONCAT(COALESCE(o.nombreus, ''), ' ', COALESCE(o.apellido, '')) AS nombre_odontologo, "
+                + "ec.descripcion_estadoci, tt.descripcion_tipotratam, tt.costo, "
+                + "p.telefono AS telefono_paciente "
+                + "FROM cita c "
+                + "LEFT JOIN usuario p ON c.Paciente_id_Paciente = p.id_Usuario "
+                + "LEFT JOIN usuario o ON c.Usuario_Id_Usuario = o.id_Usuario "
+                + "LEFT JOIN estado_cita ec ON c.Estado_cita_idEstado_cita = ec.idEstado_cita "
+                + "LEFT JOIN tipo_tratamiento tt ON c.Tipo_tratamiento_id_Tipotratam = tt.id_Tipotratam "
+                + "ORDER BY c.fecha_hora DESC";
 
-    try (Connection con = conexion.getConn();
-         PreparedStatement ps = con.prepareStatement(sql);
-         ResultSet rs = ps.executeQuery()) {
-        while (rs.next()) {
-            Cita cita = new Cita();
-            cita.setid_Cita(rs.getInt("id_Cita"));
-            cita.setfecha_hora(rs.getString("fecha_hora"));
-            cita.setdescripcion_cita(rs.getString("descripcion_cita"));
-            cita.setUsuario_id_Usuario(rs.getInt("Usuario_Id_Usuario"));
-            cita.setEstado_cita_idEstado_cita(rs.getInt("Estado_cita_idEstado_cita"));
-            cita.setTipo_Tratamiento_id_Tipotratam(rs.getInt("Tipo_tratamiento_id_Tipotratam"));
-            cita.setNombrePaciente(rs.getString("nombre_paciente"));
-            cita.setNombreOdontologo(rs.getString("nombre_odontologo"));
-            cita.setDescripcionEstadoCita(rs.getString("descripcion_estadoci"));
-            cita.setDescripcionTratamiento(rs.getString("descripcion_tipotratam"));
-            cita.setCostoTratamiento(rs.getDouble("costo"));
-            // NUEVO: guardamos el teléfono del paciente
-            cita.setTelefonoPaciente(rs.getString("telefono_paciente"));
-
-            citas.add(cita);
+        try (Connection con = conexion.getConn();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Cita cita = new Cita();
+                cita.setid_Cita(rs.getInt("id_Cita"));
+                cita.setfecha_hora(rs.getString("fecha_hora"));
+                cita.setdescripcion_cita(rs.getString("descripcion_cita"));
+                cita.setUsuario_id_Usuario(rs.getInt("Usuario_Id_Usuario"));
+                cita.setEstado_cita_idEstado_cita(rs.getInt("Estado_cita_idEstado_cita"));
+                cita.setTipo_Tratamiento_id_Tipotratam(rs.getInt("Tipo_tratamiento_id_Tipotratam"));
+                cita.setNombrePaciente(rs.getString("nombre_paciente"));
+                cita.setNombreOdontologo(rs.getString("nombre_odontologo"));
+                cita.setDescripcionEstadoCita(rs.getString("descripcion_estadoci"));
+                cita.setDescripcionTratamiento(rs.getString("descripcion_tipotratam"));
+                cita.setCostoTratamiento(rs.getDouble("costo"));
+                cita.setTelefonoPaciente(rs.getString("telefono_paciente"));
+                citas.add(cita);
+            }
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Error al listar citas", e);
         }
-    } catch (SQLException e) {
-        System.err.println("Error al listar citas: " + e.getMessage());
+        return citas;
     }
-    return citas;
-}
 
-    public Cita consultaCita(int id_Cita) {
+    public Cita consultaCita(int idCita) {
         Cita cita = null;
-        // NUEVO: Agregamos tt.costo a la consulta SQL
         String sql = "SELECT c.id_Cita, c.fecha_hora, c.descripcion_cita, c.Usuario_Id_Usuario, "
                 + "c.Estado_cita_idEstado_cita, c.Tipo_tratamiento_id_Tipotratam, "
                 + "CONCAT(COALESCE(p.nombreus, ''), ' ', COALESCE(p.apellido, '')) AS nombre_paciente, "
@@ -148,39 +139,37 @@ public List<Cita> listarCitas() {
 
         try (Connection con = conexion.getConn();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            
-            ps.setInt(1, id_Cita);
-            ResultSet rs = ps.executeQuery();
+            ps.setInt(1, idCita);
 
-            if (rs.next()) {
-                cita = new Cita();
-                cita.setid_Cita(rs.getInt("id_Cita"));
-                cita.setfecha_hora(rs.getString("fecha_hora"));
-                cita.setdescripcion_cita(rs.getString("descripcion_cita"));
-                cita.setUsuario_id_Usuario(rs.getInt("Usuario_Id_Usuario"));
-                cita.setEstado_cita_idEstado_cita(rs.getInt("Estado_cita_idEstado_cita"));
-                cita.setTipo_Tratamiento_id_Tipotratam(rs.getInt("Tipo_tratamiento_id_Tipotratam"));
-                cita.setNombrePaciente(rs.getString("nombre_paciente"));
-                cita.setNombreOdontologo(rs.getString("nombre_odontologo"));
-                cita.setDescripcionEstadoCita(rs.getString("descripcion_estadoci"));
-                cita.setDescripcionTratamiento(rs.getString("descripcion_tipotratam"));
-                // NUEVO: Guardamos el costo en el objeto Cita
-                cita.setCostoTratamiento(rs.getDouble("costo"));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    cita = new Cita();
+                    cita.setid_Cita(rs.getInt("id_Cita"));
+                    cita.setfecha_hora(rs.getString("fecha_hora"));
+                    cita.setdescripcion_cita(rs.getString("descripcion_cita"));
+                    cita.setUsuario_id_Usuario(rs.getInt("Usuario_Id_Usuario"));
+                    cita.setEstado_cita_idEstado_cita(rs.getInt("Estado_cita_idEstado_cita"));
+                    cita.setTipo_Tratamiento_id_Tipotratam(rs.getInt("Tipo_tratamiento_id_Tipotratam"));
+                    cita.setNombrePaciente(rs.getString("nombre_paciente"));
+                    cita.setNombreOdontologo(rs.getString("nombre_odontologo"));
+                    cita.setDescripcionEstadoCita(rs.getString("descripcion_estadoci"));
+                    cita.setDescripcionTratamiento(rs.getString("descripcion_tipotratam"));
+                    cita.setCostoTratamiento(rs.getDouble("costo"));
+                }
             }
-        } catch (SQLException ex) {
-            System.err.println("Error al consultar: " + ex.getMessage());
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Error al consultar la cita", e);
         }
         return cita;
     }
 
     public boolean actualizarCita(Cita cita) throws SQLException {
         boolean actualizado = false;
-        
-        String sql = "UPDATE cita SET fecha_hora=?, descripcion_cita=?, Usuario_Id_Usuario=?, Estado_cita_idEstado_cita=?, Tipo_tratamiento_id_Tipotratam=? WHERE id_Cita=?";
+        String sql = "UPDATE cita SET fecha_hora=?, descripcion_cita=?, Usuario_Id_Usuario=?, "
+                + "Estado_cita_idEstado_cita=?, Tipo_tratamiento_id_Tipotratam=? WHERE id_Cita=?";
 
         try (Connection con = conexion.getConn();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            
             ps.setString(1, cita.getfecha_hora());
             ps.setString(2, cita.getdescripcion_cita());
             ps.setInt(3, cita.getUsuario_id_Usuario());
@@ -188,11 +177,9 @@ public List<Cita> listarCitas() {
             ps.setInt(5, cita.getTipo_Tratamiento_id_Tipotratam());
             ps.setInt(6, cita.getid_Cita());
 
-            if (ps.executeUpdate() > 0) {
-                actualizado = true;
-            }
+            actualizado = ps.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.err.println("Error al actualizar cita: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Error al actualizar cita", e);
         }
         return actualizado;
     }
@@ -222,34 +209,62 @@ public List<Cita> listarCitas() {
                 throw e;
             }
         } catch (SQLException e) {
-            System.err.println("Error al eliminar la cita: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Error al eliminar la cita", e);
         }
         return eliminado;
     }
 
+    public List<Usuario> listarPacientesOrtodoncia() {
+        List<Usuario> listaPacientes = new ArrayList<>();
+        String sql = "SELECT DISTINCT u.id_Usuario, u.nombreus, u.apellido, u.documento, u.telefono, u.correo "
+                + "FROM usuario u "
+                + "JOIN cita c ON c.Paciente_id_Paciente = u.id_Usuario "
+                + "JOIN tipo_tratamiento tt ON c.Tipo_tratamiento_id_Tipotratam = tt.id_Tipotratam "
+                + "LEFT JOIN categoria_tratamiento ct ON tt.categoria_Tratamiento_id_categoria = ct.id_Categoria "
+                + "WHERE LOWER(tt.descripcion_tipotratam) LIKE '%ortodoncia%' "
+                + "OR LOWER(ct.nombre_categoria) LIKE '%ortodoncia%' "
+                + "ORDER BY u.nombreus ASC, u.apellido ASC";
+
+        try (Connection con = conexion.getConn();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Usuario usuario = new Usuario();
+                usuario.setId_Usuario(rs.getInt("id_Usuario"));
+                usuario.setNombreus(rs.getString("nombreus"));
+                usuario.setApellido(rs.getString("apellido"));
+                usuario.setDocumento(rs.getString("documento"));
+                usuario.setTelefono(rs.getString("telefono"));
+                usuario.setCorreo(rs.getString("correo"));
+                listaPacientes.add(usuario);
+            }
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Error al listar pacientes de ortodoncia", e);
+        }
+        return listaPacientes;
+    }
+
     public List<Cita> obtenerControlesOrtodonciaPorDocumento(String documentoPaciente) {
         List<Cita> listaControles = new ArrayList<>();
-        
         String sql = "SELECT c.id_Cita, c.fecha_hora, c.descripcion_cita, "
-                   + "ec.descripcion_estadoci, tt.descripcion_tipotratam, tt.costo, "
-                   + "CONCAT(COALESCE(u.nombreus, ''), ' ', COALESCE(u.apellido, '')) AS nombre_paciente, "
-                   + "CONCAT(COALESCE(o.nombreus, ''), ' ', COALESCE(o.apellido, '')) AS nombre_odontologo "
-                   + "FROM cita c "
-                   + "JOIN usuario u ON c.Paciente_id_Paciente = u.id_Usuario "
-                   + "LEFT JOIN usuario o ON c.Usuario_Id_Usuario = o.id_Usuario "
-                   + "JOIN tipo_tratamiento tt ON c.Tipo_tratamiento_id_Tipotratam = tt.id_Tipotratam "
-                   + "LEFT JOIN categoria_tratamiento ct ON tt.categoria_Tratamiento_id_categoria = ct.id_Categoria "
-                   + "JOIN estado_cita ec ON c.Estado_cita_idEstado_cita = ec.idEstado_cita "
-                   + "WHERE TRIM(u.documento) = ? "
-                   + "AND (LOWER(tt.descripcion_tipotratam) LIKE '%ortodoncia%' "
-                   + "     OR LOWER(ct.nombre_categoria) LIKE '%ortodoncia%') "
-                   + "ORDER BY c.fecha_hora ASC";
+                + "ec.descripcion_estadoci, tt.descripcion_tipotratam, tt.costo, "
+                + "CONCAT(COALESCE(u.nombreus, ''), ' ', COALESCE(u.apellido, '')) AS nombre_paciente, "
+                + "CONCAT(COALESCE(o.nombreus, ''), ' ', COALESCE(o.apellido, '')) AS nombre_odontologo "
+                + "FROM cita c "
+                + "JOIN usuario u ON c.Paciente_id_Paciente = u.id_Usuario "
+                + "LEFT JOIN usuario o ON c.Usuario_Id_Usuario = o.id_Usuario "
+                + "JOIN tipo_tratamiento tt ON c.Tipo_tratamiento_id_Tipotratam = tt.id_Tipotratam "
+                + "LEFT JOIN categoria_tratamiento ct ON tt.categoria_Tratamiento_id_categoria = ct.id_Categoria "
+                + "JOIN estado_cita ec ON c.Estado_cita_idEstado_cita = ec.idEstado_cita "
+                + "WHERE TRIM(u.documento) = ? "
+                + "AND (LOWER(tt.descripcion_tipotratam) LIKE '%ortodoncia%' "
+                + "     OR LOWER(ct.nombre_categoria) LIKE '%ortodoncia%') "
+                + "ORDER BY c.fecha_hora ASC";
 
         try (Connection con = conexion.getConn();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            
             ps.setString(1, documentoPaciente == null ? "" : documentoPaciente.trim());
-            
+
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Cita cita = new Cita();
@@ -260,19 +275,17 @@ public List<Cita> listarCitas() {
                     cita.setNombreOdontologo(rs.getString("nombre_odontologo"));
                     cita.setDescripcionEstadoCita(rs.getString("descripcion_estadoci"));
                     cita.setDescripcionTratamiento(rs.getString("descripcion_tipotratam"));
-
-                    
+                    cita.setCostoTratamiento(rs.getDouble("costo"));
                     listaControles.add(cita);
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error al consultar controles de ortodoncia: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Error al consultar controles de ortodoncia", e);
         }
         return listaControles;
     }
 
     public void actualizarEstadoCita(int cita, int nuevoEstadoCita) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        throw new UnsupportedOperationException("Método pendiente de implementación");
     }
-    
 }

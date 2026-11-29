@@ -1343,3 +1343,53 @@ h2.color-primario, .mainHeading {
 .hover-effect { transition: all 0.3s ease; }
 .hover-effect:hover { opacity: 0.85; }
 .cursor-pointer { cursor: pointer !important; }
+
+/* ---------- MENÚ RESPONSIVE ---------- */
+.mobile-topbar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--vital-navy, #1B2A41);
+    color: #ffffff;
+    padding: 0.85rem 1.1rem;
+    border-radius: 1rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 4px 12px rgba(27, 42, 65, 0.15);
+}
+
+@media (max-width: 767.98px) {
+    aside.dashboard-sidebar-v2 {
+        display: none !important;
+    }
+
+    .mobile-topbar {
+        display: flex !important;
+    }
+
+    nav.offcanvas.dashboard-sidebar-v2 {
+        display: flex !important;
+        flex-direction: column;
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 275px !important;
+        max-width: 85vw;
+        height: 100vh !important;
+        z-index: 1060 !important;
+        overflow-y: auto;
+    }
+
+    .dashboard-main-v2 {
+        padding: 1rem !important;
+        width: 100% !important;
+    }
+}
+
+.offcanvas.dashboard-sidebar-v2 .btn-close {
+    filter: invert(1) grayscale(1) brightness(2);
+}
+
+.offcanvas-backdrop {
+    z-index: 1050 !important;
+}

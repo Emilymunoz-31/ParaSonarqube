@@ -51,7 +51,6 @@ public class RestablecerClave extends HttpServlet {
 
                 request.setAttribute(CORREO_PRECARGADO, correoLimpio);
                 if (valido) {
-                    // Guardamos en sesión que este correo ya pasó la verificación
                     request.getSession().setAttribute(CORREO_VERIFICADO, correoLimpio);
                     request.setAttribute(PASO_DOS, true);
                     request.setAttribute("codigoValido", true);
