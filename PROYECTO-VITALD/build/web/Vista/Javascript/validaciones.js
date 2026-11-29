@@ -20,7 +20,7 @@ const reglas = {
         mensaje: "Ingrese un documento válido (solo números)."
     },
     txtCorreo: {
-        patron: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
+        patron: /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/,
         mensaje: "Ingrese un correo electrónico válido."
     },
     txtTelefono: {
@@ -248,7 +248,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-
     document.querySelectorAll('form.needs-validation').forEach((formulario) => {
         formulario.addEventListener('submit', (event) => {
             if (!validarFormulario(formulario)) {
@@ -261,7 +260,6 @@ document.addEventListener('DOMContentLoaded', () => {
             campo.addEventListener('change', () => validarCampo(campo));
         });
     });
-
     const tratamientoSelect = document.getElementById('txtIdTratamiento');
     const montoPagoInput = document.getElementById('txtMontoPago');
     if (tratamientoSelect && montoPagoInput) {
@@ -279,7 +277,6 @@ document.addEventListener('DOMContentLoaded', () => {
         tratamientoSelect.addEventListener('change', actualizarMontoTratamiento);
         actualizarMontoTratamiento();
     }
-
     const documentoCitaInput = document.getElementById('txtDocumentoCita');
     const nombrePacienteInput = document.getElementById('txtNombrePaciente');
     if (documentoCitaInput && nombrePacienteInput) {
@@ -312,7 +309,6 @@ document.addEventListener('DOMContentLoaded', () => {
         documentoCitaInput.addEventListener('blur', buscarPaciente);
         documentoCitaInput.addEventListener('change', buscarPaciente);
     }
-
     const inputDocRegistro = document.getElementById('txtDocumento');
     const formRegistroUsuario = document.getElementById('registroUsuarioForm');
     if (inputDocRegistro && formRegistroUsuario) {
@@ -346,7 +342,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-
     aplicarIconosFormulario();
     mostrarTransaccionFormulario();
 });
